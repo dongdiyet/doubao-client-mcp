@@ -9,4 +9,5 @@ from doubao_client_mcp.cdp_client import (  # noqa: F401
     CLIENT_EXE,
     DEFAULT_CDP_PORT,
     DoubaoCDP,
+    _CANDIDATES,
 )

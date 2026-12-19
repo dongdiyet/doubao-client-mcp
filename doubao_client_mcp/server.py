@@ -34,7 +34,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 # stdio 必须固定 UTF-8：Windows 上按区域设置可能退化成 GBK，
 # 豆包的回复里带 emoji 或生僻符号时会直接 UnicodeEncodeError。
-for _stream in (sys.stdout, sys.stderr):
+# stdin 同样要固定 UTF-8：经 WebCodex Runner 拉起时不会继承 PYTHONUTF8，
+# 若按系统 GBK 解码，传入的中文问题会变成乱码再发给豆包。
+for _stream in (sys.stdout, sys.stderr, sys.stdin):
     try:
         _stream.reconfigure(encoding="utf-8", errors="replace")
     except Exception:

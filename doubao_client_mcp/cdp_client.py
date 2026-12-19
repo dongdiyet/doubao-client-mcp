@@ -770,6 +770,15 @@ class DoubaoCDP:
     (() => {
       const sw = document.querySelector('[data-testid="conversation-mode-switch"]');
       if (!sw) return JSON.stringify({mode: null});
+      // 豆包 2.40+：选中项用 button[data-active="true"] 标记，
+      // 滑块 transform 改成了 translateX(百分比)，matrix 里读不到像素位移。
+      const active = sw.querySelector('button[data-active="true"]');
+      if (active) {
+        const t = (active.innerText || '').trim();
+        if (t === '工作' || t === 'work') return JSON.stringify({mode: 'work', via: 'data-active'});
+        if (t === '对话' || t === 'chat') return JSON.stringify({mode: 'chat', via: 'data-active'});
+      }
+      // 旧版兼容：滑块用 translateX(像素) 表示选中项
       const ind = sw.querySelector('div[aria-hidden="true"]');
       const btn = sw.querySelector('button');
       const tr = ind ? getComputedStyle(ind).transform : '';
@@ -794,12 +803,22 @@ class DoubaoCDP:
 
         侧边栏那几个入口是 div + React 事件，element.click() 实测没反应，
         必须走 Input.dispatchMouseEvent 才会触发。
+
+        豆包 2.40+ 的侧边栏折叠后，同一个 data-testid 会出现多个元素：
+        一个在视口外（x<0，被折叠的侧栏），一个在视口内（顶部按钮）。
+        必须优先点视口内可见的那个，否则点到屏幕外没有任何效果。
         """
         return self._click_rect(
             "(() => {"
-            f"const e = document.querySelector({json.dumps(selector)});"
-            "if (!e) return '';"
-            "const r = e.getBoundingClientRect();"
+            f"const es = [...document.querySelectorAll({json.dumps(selector)})];"
+            "if (!es.length) return '';"
+            "const pick = e => { const r = e.getBoundingClientRect();"
+            " return {e, r, vis: r.width>0 && r.height>0 && r.left>=0 && r.top>=0"
+            "        && r.right<=innerWidth && r.bottom<=innerHeight}; };"
+            "const cand = es.map(pick);"
+            "const hit = cand.find(c => c.vis) || cand.find(c => c.r.width>0 && c.r.height>0);"
+            "if (!hit) return '';"
+            "const r = hit.r;"
             "return JSON.stringify({x: Math.round(r.x + r.width / 2),"
             " y: Math.round(r.y + r.height / 2)});"
             "})()", timeout=timeout)
